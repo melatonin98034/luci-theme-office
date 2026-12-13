@@ -5,13 +5,122 @@
 
 {% include('header', { blank_page: true }) %}
 
-{% const board = ubus.call('system', 'board') ?? {}; %}
+{%
+	const board = ubus.call('system', 'board') ?? {};
+
+	/* Snapshot from the 首页 dashboard (luci-app-homedash), shown before login.
+	 * Aggregates only: no IPs, device names or per-device data. Hidden when
+	 * homedash is not installed. */
+	let hd = null;
+	const live = ubus.call('luci.homedash', 'live', { since: 0 });
+	if (live) {
+		const nv = (v) => (type(v) in [ 'int', 'double' ]) ? v : null;
+		const info = ubus.call('luci.homedash', 'info') ?? {};
+		const ping = ubus.call('luci.homedash', 'ping') ?? {};
+		const hist = ubus.call('luci.homedash.history', 'get')?.summary ?? {};
+		const sys = info.system ?? {};
+		const ps = ping.samples ?? [];
+		const lat = length(ps) ? nv(ps[-1][1]) : null;
+
+		const rate = (bps) => {
+			if (bps == null) return [ '—', '' ];
+			if (bps >= 1e9) return [ sprintf('%.2f', bps / 1e9), 'Gbps' ];
+			if (bps >= 1e6) return [ sprintf(bps >= 1e8 ? '%.0f' : '%.1f', bps / 1e6), 'Mbps' ];
+			return [ sprintf('%.0f', bps / 1e3), 'Kbps' ];
+		};
+		const size = (b) => {
+			if (b == null) return [ '—', '' ];
+			if (b >= 1e12) return [ sprintf('%.2f', b / 1e12), 'TB' ];
+			if (b >= 1e9) return [ sprintf(b >= 1e11 ? '%.0f' : '%.1f', b / 1e9), 'GB' ];
+			return [ sprintf('%.0f', b / 1e6), 'MB' ];
+		};
+		const dur = (s) => {
+			if (s == null) return null;
+			const d = int(s / 86400), h = int((s % 86400) / 3600);
+			return d > 0 ? sprintf('%d 天 %d 小时', d, h) : sprintf('%d 小时 %d 分', h, int((s % 3600) / 60));
+		};
+
+		/* sparkline of the router's 180 s WAN window. Traffic is mostly low
+		 * with rare bursts, so scale to 2x the 90th percentile and clip
+		 * bursts at the top; the caption still shows the real peak. */
+		const sm = live.samples ?? [];
+		let peak = 0;
+		const vals = [];
+		for (let x in sm) {
+			const r = nv(x[1]) ?? 0, t = nv(x[2]) ?? 0;
+			peak = max(peak, r, t);
+			push(vals, r, t);
+		}
+		sort(vals, (a, b) => a - b);
+		const p90 = length(vals) ? vals[int((length(vals) - 1) * 0.9)] : 0;
+		const top = max(min(peak, p90 * 2), 1);
+		const W = 300, Hh = 46, n = length(sm);
+		const pts = (i) => join(' ', map(sm, (x, j) => sprintf('%.1f,%.1f',
+			n > 1 ? j * W / (n - 1) : 0, Hh - 2 - min(1, (nv(x[i]) ?? 0) * 1.0 / top) * (Hh - 6))));
+
+		const mem = sys.memory;
+		const month = info.month;
+		hd = {
+			up: !!live.wan?.up && lat != null,
+			wan_up: !!live.wan?.up,
+			rx: rate(nv(live.wan?.rx_bps)), tx: rate(nv(live.wan?.tx_bps)),
+			peak: rate(peak),
+			lat: lat != null ? sprintf(lat < 10 ? '%.1f' : '%.0f', lat) : null,
+			upt: nv(hist.uptime_permille),
+			online: nv(live.online),
+			conns: nv(live.connections),
+			month: month ? size((nv(month.rx_bytes) ?? 0) + (nv(month.tx_bytes) ?? 0)) : null,
+			month_since: month?.since ? substr(month.since, 5) : null,
+			uptime: dur(nv(sys.uptime)),
+			temp: nv(sys.temperature),
+			memp: (mem?.total > 0) ? int(100 * (mem.total - mem.available) / mem.total) : null,
+			rx_line: n > 1 ? pts(1) : null, tx_line: n > 1 ? pts(2) : null, W, Hh,
+			at: sprintf('%02d:%02d', localtime().hour, localtime().min)
+		};
+	}
+-%}
 
 <main class="o-login">
 	<div class="o-login-brand">
 		<span class="o-the">THE</span>
 		<span class="o-host">{{ striptags(board.hostname ?? 'OpenWrt') }}</span>
 		<p class="o-desc">{{ board.model ?? 'OpenWrt' }} · {{ board.release?.description ?? '' }}</p>
+
+		{% if (hd): %}
+		<section class="o-card o-pre" aria-label="网络概况">
+			<div class="o-pre-head">
+				<span class="o-pre-state {{ hd.up ? 'ok' : 'bad' }}"><i></i>{{ hd.up ? '网络正常' : (hd.wan_up ? '外网不通' : 'WAN 断开') }}</span>
+				{% if (hd.uptime): %}<span class="o-pre-up">已运行 {{ hd.uptime }}</span>{% endif %}
+			</div>
+
+			<div class="o-pre-rate">
+				<div><span class="k"><b class="dn">↓</b> 下行</span><span class="v">{{ hd.rx[0] }}<small>{{ hd.rx[1] }}</small></span></div>
+				<div><span class="k"><b class="upc">↑</b> 上行</span><span class="v">{{ hd.tx[0] }}<small>{{ hd.tx[1] }}</small></span></div>
+			</div>
+			{% if (hd.rx_line): %}
+			<svg class="o-pre-spark" viewBox="0 0 {{ hd.W }} {{ hd.Hh }}" preserveAspectRatio="none" aria-hidden="true">
+				<polygon points="0,{{ hd.Hh }} {{ hd.rx_line }} {{ hd.W }},{{ hd.Hh }}" class="a"/>
+				<polyline points="{{ hd.rx_line }}" class="rx"/>
+				<polyline points="{{ hd.tx_line }}" class="tx"/>
+			</svg>
+			<div class="o-pre-cap"><span>过去 3 分钟</span><span>峰值 {{ hd.peak[0] }} {{ hd.peak[1] }}</span></div>
+			{% endif %}
+
+			<dl class="o-pre-grid">
+				<div><dt>延迟</dt><dd>{{ hd.lat ?? '—' }}<small>{{ hd.lat ? 'ms' : '' }}</small></dd></div>
+				<div><dt>24 小时在线率</dt><dd>{{ hd.upt != null ? (hd.upt == 1000 ? '100' : sprintf('%.1f', hd.upt / 10.0)) : '—' }}<small>{{ hd.upt != null ? '%' : '' }}</small></dd></div>
+				<div><dt>在线设备</dt><dd>{{ hd.online ?? '—' }}<small>{{ hd.online != null ? '台' : '' }}</small></dd></div>
+				<div><dt>本月流量{{ hd.month_since ? ' · ' + hd.month_since + ' 起' : '' }}</dt><dd>{{ hd.month ? hd.month[0] : '—' }}<small>{{ hd.month ? hd.month[1] : '' }}</small></dd></div>
+			</dl>
+
+			<div class="o-pre-foot">
+				{% if (hd.temp != null): %}<span>CPU {{ sprintf('%.0f', hd.temp) }}°C</span>{% endif %}
+				{% if (hd.memp != null): %}<span>内存 {{ hd.memp }}%</span>{% endif %}
+				{% if (hd.conns != null): %}<span>{{ hd.conns }} 连接</span>{% endif %}
+				<span class="t">{{ hd.at }} 快照</span>
+			</div>
+		</section>
+		{% endif %}
 	</div>
 
 	<form method="post" class="o-card o-login-card">
