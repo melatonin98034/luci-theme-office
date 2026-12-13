@@ -192,6 +192,8 @@ header.o-top {
 .o-info-t { margin-top: 4px; font-size: 19px; font-weight: 700; color: #fff; line-height: 1.3; }
 .o-info-d { margin-top: 6px; font-size: 12.5px; line-height: 1.5; color: #d4d7e6; }
 .o-info-d b { color: #fff; font-weight: 700; }
+/* the 首页 dashboard has its own router card with the same numbers */
+body[data-page="admin-home"] .o-info { display: none; }
 
 /* ------------------------------------------------------------ main panel */
 #maincontent.container {

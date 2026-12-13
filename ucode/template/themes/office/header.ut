@@ -19,6 +19,9 @@
 	const lt = sysinfo.localtime ? localtime(sysinfo.localtime) : null;
 	const today = lt ? sprintf('%04d-%02d-%02d', lt.year, lt.mon, lt.mday) : '';
 
+	/* the theme's own copy has no LuCI translation catalogue: Chinese for zh*, English otherwise */
+	const zh = match(dispatcher.lang ?? '', /^zh/) != null;
+
 	http.prepare_content('text/html; charset=UTF-8');
 -%}
 
@@ -33,7 +36,7 @@
 		<link rel="preload" href="{{ media }}/fonts/outfit-latin.woff2" as="font" type="font/woff2" crossorigin>
 		<link rel="stylesheet" href="{{ media }}/base.css?v=1.0.0">
 		<link rel="stylesheet" media="only screen and (max-width: 854px)" href="{{ media }}/mobile-base.css?v=1.0.0">
-		<link rel="stylesheet" href="{{ media }}/office.css?v=1.9.0">
+		<link rel="stylesheet" href="{{ media }}/office.css?v=1.10.0">
 		<link rel="icon" href="{{ media }}/logo.svg" sizes="any">
 		{% if (node?.css): %}
 		<link rel="stylesheet" href="{{ resource }}/{{ node.css }}">
@@ -52,16 +55,35 @@
 				<span class="o-the">THE</span>
 				<span class="o-host">{{ hostname }}</span>
 			</a>
-			<p class="o-desc">{{ boardinfo.model ?? 'OpenWrt' }} — every page is a desk, every packet has a job. The menu below decides where it goes.</p>
+			<p class="o-desc">{{ boardinfo.model ?? 'OpenWrt' }} — {{ zh ? '每个页面是一张工位，每个数据包都有活干。往哪儿走，看下面的菜单。' : 'every page is a desk, every packet has a job. The menu below decides where it goes.' }}</p>
 			<nav class="o-card o-side" aria-label="{{ _('Menu') }}">
 				<div class="o-card-head">
-					<span class="o-k">If one router ran<br>the whole office</span>
-					<span class="o-live">live · {{ today }}</span>
+					<span class="o-k">{% if (zh): %}如果一台路由器<br>管着整间办公室{% else %}If one router ran<br>the whole office{% endif %}</span>
+					<span class="o-live">{{ zh ? '运行中' : 'live' }} · {{ today }}</span>
 				</div>
 				<ul id="mainmenu"></ul>
 				<div class="o-card-foot">{{ boardinfo.release?.description ?? '' }} · kernel {{ boardinfo.kernel ?? '?' }}</div>
 			</nav>
 		</aside>
+		<script>
+			/* shrink the host name until it fits on one line; below 22px let it wrap */
+			(function() {
+				var h = document.querySelector('#sidebar .o-host');
+				if (!h) return;
+				var fit = function() {
+					h.style.fontSize = '';
+					h.style.whiteSpace = 'nowrap';
+					var px = parseFloat(getComputedStyle(h).fontSize);
+					while (h.scrollWidth > h.clientWidth && px > 22)
+						h.style.fontSize = (px -= 1) + 'px';
+					if (h.scrollWidth > h.clientWidth)
+						h.style.whiteSpace = '';
+				};
+				fit();
+				if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
+				window.addEventListener('resize', fit);
+			})();
+		</script>
 		<div id="scrim"></div>
 
 		<div class="o-shell">
@@ -76,7 +98,7 @@
 				</div>
 				<div class="o-card o-info">
 					<div class="o-info-k"><span>{{ _('System') }} · {{ _('Uptime') }} {{ uptime }}</span><span>{{ load }}</span></div>
-					<div class="o-info-t">{{ boardinfo.model ?? hostname }} leads</div>
+					<div class="o-info-t">{{ boardinfo.model ?? hostname }}</div>
 					<div class="o-info-d"><b>{{ _('Load') }}:</b> {{ load }} · <b>{{ _('Memory') }}:</b> {{ memused }} {{ _('used') }}. {{ boardinfo.system ?? '' }}</div>
 				</div>
 			</header>
