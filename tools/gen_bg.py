@@ -193,31 +193,32 @@ def lamp(x, y, hgt=1.9):
 
 # ---------------------------------------------------------------- robots
 def robot(x, y, z=0.0, mood="calm", pose="sit", hover=False, back=False, size=1.0, look=0, **_):
-    """Glossy white blob with two slanted oval eyes (no other features)."""
+    """Glossy black ball with two small white slanted pill eyes."""
     X, Y = P(x, y, z)
-    k = size * (0.92 if pose in ("sit", "relax") or z > 0 else 1.0)
+    k = size * (0.9 if pose in ("sit", "relax") or z > 0 else 1.0)
     lift = 10 if hover else 0
+    R = 16.0
     o = []
     if hover:
-        o.append(f'<ellipse cx="{fmt(X)}" cy="{fmt(Y)}" rx="{fmt(12 * k)}" ry="{fmt(4.2 * k)}" fill="rgba(40,20,60,.22)" filter="url(#soft)"/>')
-        o.append(f'<ellipse cx="{fmt(X)}" cy="{fmt(Y)}" rx="{fmt(8 * k)}" ry="{fmt(2.8 * k)}" fill="rgba(40,20,60,.25)"/>')
+        o.append(f'<ellipse cx="{fmt(X)}" cy="{fmt(Y)}" rx="{fmt(11 * k)}" ry="{fmt(3.8 * k)}" fill="rgba(30,15,45,.25)" filter="url(#soft)"/>')
+        o.append(f'<ellipse cx="{fmt(X)}" cy="{fmt(Y)}" rx="{fmt(7.5 * k)}" ry="{fmt(2.6 * k)}" fill="rgba(30,15,45,.3)"/>')
     else:
-        o.append(f'<ellipse cx="{fmt(X)}" cy="{fmt(Y)}" rx="{fmt(17 * k)}" ry="{fmt(5.6 * k)}" fill="rgba(40,20,60,.30)"/>')
+        o.append(f'<ellipse cx="{fmt(X)}" cy="{fmt(Y)}" rx="{fmt(15 * k)}" ry="{fmt(5 * k)}" fill="rgba(30,15,45,.35)"/>')
     o.append(f'<g transform="translate({fmt(X)} {fmt(Y - lift)}) scale({k:.3f})">')
-    # body: soft gumdrop, fuller at the upper left like the reference
-    body = "M-17.5 -6 C-19 -24 -9.5 -36 2 -36 C14 -36 19 -25 18 -9 C17.5 -2.5 11 0 0 0 C-11 0 -17 -1.5 -17.5 -6Z"
-    o.append(f'<path d="{body}" fill="url(#blob)"/>')
-    o.append(f'<path d="{body}" fill="url(#blobao)"/>')
-    o.append(f'<path d="{body}" fill="none" stroke="#ffffff" stroke-opacity=".55" stroke-width=".8"/>')
-    o.append('<ellipse cx="-6.5" cy="-28" rx="6" ry="3.6" transform="rotate(-28 -6.5 -28)" fill="#ffffff" opacity=".85" filter="url(#bsoft)"/>')
+    o.append(f'<circle cx="0" cy="{-R}" r="{R}" fill="url(#ball)"/>')
+    # rim light (bounce from the pink floor) and a soft specular
+    o.append(f'<path d="M{R * .96:.1f} {-R * 1.3:.1f} A{R} {R} 0 0 1 {R * .55:.1f} {-R * .18:.1f}" fill="none" stroke="#b9a0c8" stroke-opacity=".35" stroke-width="1.3" stroke-linecap="round" transform="translate(-.9 0)"/>')
+    o.append(f'<ellipse cx="{-R * .38:.1f}" cy="{-R * 1.48:.1f}" rx="{R * .32:.1f}" ry="{R * .18:.1f}" transform="rotate(-35 {-R * .38:.1f} {-R * 1.48:.1f})" fill="#ffffff" opacity=".28" filter="url(#bsoft)"/>')
+    o.append(f'<circle cx="{-R * .45:.1f}" cy="{-R * 1.5:.1f}" r="1.3" fill="#ffffff" opacity=".7"/>')
     if not back:
-        ex, ey = look * 2.2, (3.0 if pose == "sit" else 0)   # desk bots look down at the keyboard
-        for cx, cy in ((-1.5 + ex, -18.5 + ey), (7.5 + ex, -20.5 + ey)):
+        ex = 2.5 + look * 2.0
+        ey = -R - 3.5 + (3.0 if pose == "sit" else 0)
+        for cx, cy in ((ex - 3.6, ey + 0.9), (ex + 3.6, ey - 0.9)):
             if mood == "blink":
-                o.append(f'<rect x="{cx - 3:.1f}" y="{cy - .9:.1f}" width="6" height="1.9" rx=".95" transform="rotate(-20 {cx:.1f} {cy:.1f})" fill="#121119"/>')
+                o.append(f'<rect x="{cx - 2:.1f}" y="{cy - .7:.1f}" width="4" height="1.5" rx=".75" transform="rotate(-20 {cx:.1f} {cy:.1f})" fill="#ffffff"/>')
             else:
-                ry = 5.6 if mood == "focus" else 6.4
-                o.append(f'<ellipse cx="{cx:.1f}" cy="{cy:.1f}" rx="2.9" ry="{ry}" transform="rotate(-24 {cx:.1f} {cy:.1f})" fill="#121119"/>')
+                h = 5.4 if mood == "focus" else 6.4
+                o.append(f'<rect x="{cx - 1.4:.1f}" y="{cy - h / 2:.1f}" width="2.8" height="{h}" rx="1.4" transform="rotate(22 {cx:.1f} {cy:.1f})" fill="#ffffff"/>')
     o.append('</g>')
     return "".join(o)
 
@@ -531,16 +532,11 @@ defs = f"""
     <stop offset=".55" stop-color="#1a1428" stop-opacity="0"/>
     <stop offset="1" stop-color="#1a1428" stop-opacity=".55"/>
   </radialGradient>
-  <radialGradient id="blob" cx=".34" cy=".26" r=".9">
-    <stop offset="0" stop-color="#ffffff"/>
-    <stop offset=".42" stop-color="#f1f0f4"/>
-    <stop offset=".78" stop-color="#cbc8d4"/>
-    <stop offset="1" stop-color="#a3a0b1"/>
+  <radialGradient id="ball" cx=".36" cy=".3" r=".78">
+    <stop offset="0" stop-color="#4b4a5a"/>
+    <stop offset=".45" stop-color="#1c1b25"/>
+    <stop offset="1" stop-color="#07070b"/>
   </radialGradient>
-  <linearGradient id="blobao" x1="0" y1="0" x2="0" y2="1">
-    <stop offset=".72" stop-color="#5a4a72" stop-opacity="0"/>
-    <stop offset="1" stop-color="#5a4a72" stop-opacity=".28"/>
-  </linearGradient>
   <filter id="bsoft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="1.6"/></filter>
   <radialGradient id="halo">
     <stop offset="0" stop-color="#fff2d8" stop-opacity=".6"/>
