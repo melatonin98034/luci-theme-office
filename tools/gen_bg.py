@@ -191,6 +191,187 @@ def lamp(x, y, hgt=1.9):
     return "".join(out)
 
 
+# ---------------------------------------------------------------- robots
+# Built from bevelled iso blocks so they share the scene's perspective.
+# A robot faces +y (towards the viewer, screen lower-left).
+BOT_WHITE = "#f1edf7"
+BOT_JOINT = "#3b405a"
+
+
+def bbox(x, y, z, w, d, h, base, c=0.06, top=None, glow=None):
+    """Box with 45-degree bevels on its three visible upper/front edges."""
+    t, l, r = faces(base)
+    if top:
+        t = top
+    c = min(c, w / 3, d / 3, h / 3)
+    hi = mix(t, "#ffffff", 0.45)               # lit top bevels
+    lb = mix(t, l, 0.45)
+    rb = mix(t, r, 0.5)
+    vb = mix(l, r, 0.5)
+    o = [
+        poly([P(x, y + d, z), P(x + w - c, y + d, z), P(x + w - c, y + d, z + h - c), P(x, y + d, z + h - c)], l),
+        poly([P(x + w, y, z), P(x + w, y + d - c, z), P(x + w, y + d - c, z + h - c), P(x + w, y, z + h - c)], r),
+        poly([P(x + w - c, y + d, z), P(x + w, y + d - c, z), P(x + w, y + d - c, z + h - c), P(x + w - c, y + d, z + h - c)], vb),
+        poly([P(x, y, z + h), P(x + w - c, y, z + h), P(x + w - c, y + d - c, z + h), P(x, y + d - c, z + h)], t),
+        poly([P(x, y + d, z + h - c), P(x + w - c, y + d, z + h - c), P(x + w - c, y + d - c, z + h), P(x, y + d - c, z + h)], lb),
+        poly([P(x + w, y, z + h - c), P(x + w, y + d - c, z + h - c), P(x + w - c, y + d - c, z + h), P(x + w - c, y, z + h)], rb),
+        poly([P(x + w - c, y + d, z + h - c), P(x + w, y + d - c, z + h - c), P(x + w - c, y + d - c, z + h)], mix(lb, rb, .5)),
+    ]
+    # thin specular line along the front-top bevel
+    a, b = P(x + c * .5, y + d - c * .5, z + h - c * .5), P(x + w - c, y + d - c * .5, z + h - c * .5)
+    o.append(f'<path d="M{fmt(a[0])} {fmt(a[1])}L{fmt(b[0])} {fmt(b[1])}" stroke="{hi}" stroke-width="1" stroke-linecap="round" opacity=".9"/>')
+    return "".join(o)
+
+
+def bot_eyes(mood, col, w, h):
+    """Eyes drawn on the visor in face-local px (w x h visor)."""
+    cx1, cx2, cy = w * 0.31, w * 0.69, h * 0.47
+    o = []
+    for cx in (cx1, cx2):
+        if mood == "happy":
+            o.append(f'<path d="M{cx - 3.6:.1f} {cy + 1.6:.1f} Q{cx:.1f} {cy - 3.4:.1f} {cx + 3.6:.1f} {cy + 1.6:.1f}" fill="none" stroke="{col}" stroke-width="2.4" stroke-linecap="round" filter="url(#glow)"/>')
+        elif mood == "blink":
+            o.append(f'<rect x="{cx - 3.6:.1f}" y="{cy - .3:.1f}" width="7.2" height="2.2" rx="1.1" fill="{col}" filter="url(#glow)"/>')
+        elif mood == "focus":
+            o.append(f'<rect x="{cx - 3.6:.1f}" y="{cy - 1.6:.1f}" width="7.2" height="4" rx="1.8" fill="{col}" filter="url(#glow)"/>'
+                     f'<rect x="{cx - 3.6:.1f}" y="{cy - 3.4:.1f}" width="7.2" height="1.2" rx=".6" fill="{col}" opacity=".5"/>')
+        else:
+            o.append(f'<rect x="{cx - 3.3:.1f}" y="{cy - 3.4:.1f}" width="6.6" height="7" rx="3" fill="{col}" filter="url(#glow)"/>'
+                     f'<rect x="{cx - 2:.1f}" y="{cy - 2.4:.1f}" width="2" height="2" rx="1" fill="#ffffff" opacity=".9"/>')
+    if mood in ("happy", "calm"):
+        o.append(f'<path d="M{w * .44:.1f} {h * .78:.1f} Q{w * .5:.1f} {h * .86:.1f} {w * .56:.1f} {h * .78:.1f}" fill="none" stroke="{col}" stroke-width="1.3" stroke-linecap="round" opacity=".85"/>')
+    return "".join(o)
+
+
+def robot(x, y, z=0.0, accent="#5ee6ff", phones=False, antenna=True, mood="calm",
+          pose="sit", eyes="#5ee6ff", hover=False, back=False, seated=False):
+    """pose: sit (typing) | relax (lounge seat) | stand | tablet | mug | wave"""
+    o = []
+    sit = pose in ("sit", "relax") or seated
+    lift = 0.22 if hover else 0.0
+    # contact shadow
+    if hover:
+        o.append(floor_ellipse(x, y, 0.34, eyes, extra=' opacity=".25" filter="url(#soft)"'))
+        o.append(floor_ellipse(x, y, 0.22, "rgba(40,20,60,.28)"))
+    elif not sit:
+        o.append(floor_ellipse(x, y + 0.02, 0.36, "rgba(40,20,60,.26)"))
+
+    # ---- lower body
+    if sit:
+        hz = z                                        # seat height
+        if pose == "sit" and not seated:              # thighs forward, shins down
+            for lx in (x - 0.17, x + 0.04):
+                o.append(bbox(lx, y - 0.05, hz, 0.13, 0.36, 0.12, "#d9d3e4", c=.03))
+                o.append(bbox(lx + .01, y + 0.24, 0.05, 0.11, 0.11, hz - 0.03, BOT_JOINT, c=.02))
+                o.append(bbox(lx - .005, y + 0.22, 0, 0.14, 0.2, 0.07, "#2c3048", c=.02, top=mix("#2c3048", accent, .35)))
+        else:                                         # relaxed: legs dangling to the floor
+            for lx in (x - 0.17, x + 0.04):
+                o.append(bbox(lx, y - 0.02, hz, 0.13, 0.26, 0.12, "#d9d3e4", c=.03))
+                o.append(bbox(lx + .01, y + 0.13, 0.05, 0.11, 0.11, hz - 0.03, BOT_JOINT, c=.02))
+                o.append(bbox(lx - .005, y + 0.12, 0, 0.14, 0.2, 0.07, "#2c3048", c=.02, top=mix("#2c3048", accent, .35)))
+        tz = hz + 0.08
+    else:
+        bz = lift
+        if hover:
+            o.append(cylinder(x, y, bz - 0.02, 0.12, 0.1, BOT_JOINT, mix(BOT_JOINT, eyes, .3)))
+            X, Y = P(x, y, bz - 0.05)
+            o.append(f'<ellipse cx="{fmt(X)}" cy="{fmt(Y + 3)}" rx="6" ry="2.5" fill="{eyes}" filter="url(#glow)"/>')
+            tz = bz + 0.06
+        else:
+            for lx in (x - 0.15, x + 0.03):
+                o.append(bbox(lx - .01, y - 0.04, 0, 0.14, 0.2, 0.07, "#2c3048", c=.02, top=mix("#2c3048", accent, .35)))
+                o.append(bbox(lx, y - 0.04, 0.07, 0.11, 0.11, 0.32, BOT_JOINT, c=.02))
+            o.append(bbox(x - 0.18, y - 0.1, 0.36, 0.36, 0.2, 0.1, "#d9d3e4", c=.03))
+            tz = 0.44
+
+    # ---- back arm (+x side), drawn before the torso where it is hidden
+    def arm(ax, front):
+        if pose == "sit":                             # forearm reaching to the keyboard
+            o.append(bbox(ax, y - 0.04, tz + 0.2, 0.09, 0.09, 0.2, BOT_JOINT, c=.02))
+            o.append(bbox(ax - .005, y - 0.02, tz + 0.17, 0.1, 0.4, 0.09, BOT_WHITE, c=.03))
+            o.append(bbox(ax - .01, y + 0.35, tz + 0.16, 0.12, 0.1, 0.1, mix(accent, "#ffffff", .2), c=.03))
+        elif pose == "wave" and not front:
+            o.append(bbox(ax, y - 0.04, tz + 0.3, 0.09, 0.09, 0.16, BOT_JOINT, c=.02))
+            o.append(bbox(ax + 0.02, y - 0.04, tz + 0.44, 0.09, 0.09, 0.32, BOT_WHITE, c=.03))
+            o.append(bbox(ax + 0.01, y - 0.05, tz + 0.76, 0.12, 0.11, 0.11, mix(accent, "#ffffff", .2), c=.03))
+        elif pose in ("tablet", "mug") and front:
+            o.append(bbox(ax, y - 0.04, tz + 0.2, 0.09, 0.09, 0.2, BOT_JOINT, c=.02))
+            o.append(bbox(ax - .005, y - 0.02, tz + 0.17, 0.1, 0.26, 0.09, BOT_WHITE, c=.03))
+        else:                                         # hanging at the side
+            o.append(bbox(ax, y - 0.05, tz + 0.06, 0.09, 0.1, 0.34, BOT_WHITE, c=.03))
+            o.append(bbox(ax - .01, y - 0.06, tz - 0.02, 0.11, 0.12, 0.1, mix(accent, "#ffffff", .2), c=.03))
+
+    arm(x + 0.2, False)
+
+    # ---- torso
+    o.append(bbox(x - 0.21, y - 0.15, tz, 0.42, 0.3, 0.44, BOT_WHITE, c=.08))
+    if not back:
+        chest = (f'<rect x="4.5" y="5" width="{0.42 * S_UNIT - 12:.1f}" height="8" rx="2.5" fill="#1d2236"/>'
+                 f'<circle cx="8.5" cy="9" r="1.8" fill="{accent}" filter="url(#glow)"/>'
+                 f'<rect x="12" y="8" width="5" height="1.8" rx=".9" fill="#5ee6ff" opacity=".75"/>'
+                 f'<rect x="4.5" y="15.5" width="{0.42 * S_UNIT - 12:.1f}" height="1.4" rx=".7" fill="{accent}" opacity=".55"/>')
+        o.append(face_y(x - 0.21, y + 0.15, tz + 0.44, chest))
+    # belt
+    o.append(face_y(x - 0.21, y + 0.15, tz + 0.08, f'<rect x="0" y="0" width="{0.42 * S_UNIT - 3:.1f}" height="2.2" fill="{BOT_JOINT}" opacity=".55"/>'))
+    o.append(face_x(x + 0.21, y + 0.15 - 0.08, tz + 0.08, f'<rect x="0" y="0" width="{0.22 * S_UNIT:.1f}" height="2.2" fill="{BOT_JOINT}" opacity=".45"/>'))
+
+    # ---- front arm (-x side) + props
+    if pose == "tablet":
+        arm(x - 0.3, True)
+        o.append(bbox(x - 0.3, y + 0.2, tz + 0.27, 0.36, 0.04, 0.26, "#1d2236", c=.01))
+        o.append(face_y(x - 0.28, y + 0.24, tz + 0.51,
+                        f'<rect x="0" y="0" width="{0.32 * S_UNIT:.1f}" height="{0.22 * S_UNIT:.1f}" rx="1.5" fill="{eyes}" opacity=".9" filter="url(#glow)"/>'
+                        '<path d="M2 8 l3 -3 l3 2 l5 -5" fill="none" stroke="#1d2236" stroke-width="1.3" stroke-linejoin="round"/>'))
+    elif pose == "mug":
+        arm(x - 0.3, True)
+        o.append(cylinder(x - 0.26, y + 0.3, tz + 0.26, 0.06, 0.15, accent, mix(accent, "#3b2a20", .55)))
+        X, Y = P(x - 0.26, y + 0.3, tz + 0.48)
+        o.append(f'<path d="M{fmt(X - 2)} {fmt(Y)} q-2 -4 0 -7 M{fmt(X + 2)} {fmt(Y - 1)} q-2 -4 0 -7" fill="none" stroke="#ffffff" stroke-width="1" stroke-linecap="round" opacity=".6"/>')
+    else:
+        arm(x - 0.3, True)
+
+    # ---- neck + head
+    o.append(bbox(x - 0.07, y - 0.06, tz + 0.44, 0.14, 0.12, 0.07, BOT_JOINT, c=.02))
+    hzb = tz + 0.5
+    HW, HD, HH = 0.62, 0.46, 0.46
+    hx, hy = x - HW / 2, y - HD / 2
+    # ear pod on the +x side (behind the head's +x face -> drawn on it)
+    if phones:                                    # far ear pod, mostly hidden behind the head
+        o.append(bbox(hx - 0.05, y - 0.12, hzb + 0.1, 0.07, 0.2, 0.24, accent, c=.03))
+    o.append(bbox(hx, hy, hzb, HW, HD, HH, BOT_WHITE, c=.06))
+    if not back:
+        vw, vh = HW * S_UNIT - 8, HH * S_UNIT * 0.66
+        visor = (f'<rect x="3" y="4.5" width="{vw:.1f}" height="{vh:.1f}" rx="6.5" fill="url(#rvisor)"/>'
+                 f'<rect x="3" y="4.5" width="{vw:.1f}" height="{vh:.1f}" rx="6.5" fill="none" stroke="#ffffff" stroke-opacity=".12"/>'
+                 f'<path d="M8 8.5 Q9 6.5 15 6.5" fill="none" stroke="#ffffff" stroke-opacity=".4" stroke-width="1.3" stroke-linecap="round"/>'
+                 f'<g transform="translate(3 4.5)">{bot_eyes(mood, eyes, vw, vh)}</g>'
+                 f'<ellipse cx="5" cy="{vh + 8.5:.1f}" rx="2.6" ry="1.3" fill="#ff9fc0" opacity=".6"/>'
+                 f'<ellipse cx="{vw + 3:.1f}" cy="{vh + 8.5:.1f}" rx="2.6" ry="1.3" fill="#ff9fc0" opacity=".6"/>')
+        o.append(face_y(hx, hy + HD, hzb + HH, visor))
+    else:
+        o.append(face_y(hx, hy + HD, hzb + HH, f'<rect x="7" y="7" width="{HW * S_UNIT - 22:.1f}" height="3" rx="1.5" fill="#cfc6dc"/>'))
+    # ear on +x face
+    ear = (f'<circle cx="{HD * S_UNIT * .5:.1f}" cy="{HH * S_UNIT * .48:.1f}" r="7.2" fill="{accent if phones else "#cfc6de"}"/>'
+           f'<circle cx="{HD * S_UNIT * .5:.1f}" cy="{HH * S_UNIT * .48:.1f}" r="4" fill="{mix(accent, "#000000", .25) if phones else "#b3a8c6"}"/>'
+           f'<circle cx="{HD * S_UNIT * .5 - 1.5:.1f}" cy="{HH * S_UNIT * .48 - 1.8:.1f}" r="1.4" fill="#ffffff" opacity=".6"/>')
+    o.append(face_x(hx + HW, hy + HD, hzb + HH, ear))
+    if phones:
+        # headband across the top, ear pod on the -x side peeking out
+        o.append(bbox(hx + 0.02, y - 0.1, hzb + HH, HW - 0.04, 0.08, 0.035, accent, c=.015))
+        o.append(bbox(hx + HW - 0.02, y - 0.1, hzb + HH * 0.5, 0.04, 0.08, HH * 0.5 + 0.035, accent, c=.01))
+        # mic boom on the front face
+        o.append(face_y(hx, hy + HD, hzb + HH,
+                        f'<path d="M1 {HH * S_UNIT * .8:.1f} Q6 {HH * S_UNIT + 3:.1f} 15 {HH * S_UNIT + 1:.1f}" fill="none" stroke="{mix(accent, "#000000", .3)}" stroke-width="1.6" stroke-linecap="round"/>'
+                        f'<circle cx="15.5" cy="{HH * S_UNIT + 1:.1f}" r="1.8" fill="{mix(accent, "#000000", .3)}"/>'))
+    elif antenna:
+        X, Y = P(x + 0.08, y, hzb + HH)
+        o.append(f'<path d="M{fmt(X)} {fmt(Y)}L{fmt(X + 1)} {fmt(Y - 10)}" stroke="#8f86a6" stroke-width="2" stroke-linecap="round"/>')
+        o.append(f'<circle cx="{fmt(X + 1)}" cy="{fmt(Y - 12.5)}" r="3" fill="{eyes}" filter="url(#glow)"/>'
+                 f'<circle cx="{fmt(X)}" cy="{fmt(Y - 13.5)}" r="1" fill="#ffffff" opacity=".85"/>')
+        o.append(face_x(hx + HW, hy + HD, hzb + HH, ""))
+    return "".join(o)
+
+
 def chair(x, y, facing_y=True):
     out = []
     out.append(cylinder(x, y, 0, 0.05, 0.36, "#2b2f42", "#2b2f42"))
@@ -408,7 +589,7 @@ items.append((RX + 1 + RY + 0.7, "".join(router)))
 items.append((RX + RY + 50, pill(RX + 1, RY + 0.7, 2.25, "R", "NanoPi R6S", "2.5G", "#5df2a0")))
 
 # --- Room 1 (back-left): desks
-phones = ["#a78bfa", None, "#ff9f5a", "#5ee6ff", None, "#ff7eb6"]
+BOT_ACC = ["#a78bfa", "#5ee6ff", "#ff9f5a", "#5df2a0", "#ff7eb6", "#ffc94a"]
 pi = 0
 for row_y in (2.2, 6.0):
     for col_x in (2.0, 7.0):
@@ -416,6 +597,8 @@ for row_y in (2.2, 6.0):
             rx_ = col_x + 0.9 + k * 1.8
             items.append((rx_ + row_y - 0.4, chair_back(rx_, row_y)))
             items.append((rx_ + row_y - 0.05, chair(rx_, row_y)))
+            items.append((rx_ + row_y, robot(rx_, row_y, 0.46, accent=BOT_ACC[pi % 6], phones=pi % 3 != 1,
+                                             mood=["focus", "calm", "happy", "focus", "blink", "calm", "focus", "happy"][pi % 8])))
             pi += 1
         items.append((col_x + 1.8 + row_y + 1.0, desk(col_x, row_y + 0.45, 3.6, 0.9, 2,
                                                      screen_glow=["#5ee6ff", "#5df2a0"][int(col_x) % 2])))
@@ -430,14 +613,18 @@ for i in range(5):
     items.append((x + 0.45 + 5.6 + 0.45, rack(x, 5.6, 1.7, seed=10 + i)))
 items.append((rx_ + 60, pill(19.6, 3.0, 2.8, "S", "Switch fabric", "40 Gb", "#ffc94a")))
 items.append((28.4 + 3.0, lamp(28.4, 3.0, 1.8)))
+items.append((26.5 + 8.6, robot(26.5, 8.6, 0, accent="#ffc94a", phones=True, pose="tablet", mood="focus")))
 
 # --- Room 3 (front-left): lounge
 under.append(floor_ellipse(5.5, 15.5, 2.6, "#3b3550", extra=' opacity=".85"'))
 under.append(floor_ellipse(5.5, 15.5, 2.6, "none", extra=' stroke="#ffffff" stroke-opacity=".15" stroke-width="1.5"'))
 items.append((5.5 + 15.5, cylinder(5.5, 15.5, 0, 0.9, 0.55, "#e9e1ea", "#fbf7fb")))
 items.append((5.5 + 15.5 + .1, box(5.1, 15.2, 0.55, 0.5, 0.35, 0.04, "#2b2f42")))
-for (bx, by, ph, fc, pz, md, tl) in [(3.9, 14.3, "#ff9f5a", True, "mug", "happy", 6), (7.2, 15.0, None, True, "wave", "happy", -5), (4.3, 17.2, "#a78bfa", False, "idle", "calm", 0)]:
+for (bx, by, acc, ph, pz, md, bk) in [(3.9, 14.3, "#ff9f5a", True, "mug", "happy", False),
+                                     (7.2, 15.0, "#5ee6ff", False, "wave", "happy", False),
+                                     (4.3, 17.2, "#a78bfa", True, "relax", "calm", True)]:
     items.append((bx + by - 0.05, cylinder(bx, by, 0, 0.42, 0.3, "#c56f7f", "#e08a98")))
+    items.append((bx + by, robot(bx, by, 0.3, accent=acc, phones=ph, pose=pz, mood=md, back=bk, seated=True)))
 items.append((2.0 + 12.2, plant(2.0, 12.2, 1.1, "#c9775a", "tree")))
 items.append((10.8 + 19.8, plant(10.8, 19.8, 1.2, "#3b3550", "tree")))
 items.append((11.8 + 12.6, plant(11.8, 12.6, 0.9, "#c9775a")))
@@ -452,10 +639,14 @@ for row_y in (15.4,):
             rx_ = col_x + 0.9 + k * 1.8
             items.append((rx_ + row_y - 0.4, chair_back(rx_, row_y)))
             items.append((rx_ + row_y - 0.05, chair(rx_, row_y)))
+            q = int(col_x + k) % 4
+            items.append((rx_ + row_y, robot(rx_, row_y, 0.46, accent=["#ff9f5a", "#a78bfa", "#5df2a0", "#5ee6ff"][q],
+                                             phones=q != 2, mood=["focus", "calm", "happy", "blink"][q], eyes="#ffd36a" if q == 1 else "#5ee6ff")))
         items.append((col_x + 1.8 + row_y + 1.0, desk(col_x, row_y + 0.45, 3.6, 0.9, 2, screen_glow="#ffc94a")))
 items.append((16.4 + 19.4 + 1, iso_sign(16.4, 19.4, 0.0, "4", "Operations", "Route the packets. Guard the edge.")))
 items.append((70, pill(23.4, 17.6, 1.6, "F", "Firewall", "0 drops", "#5df2a0")))
 items.append((27.6 + 18.8, lamp(27.6, 18.8, 1.9)))
+items.append((19.4 + 12.0, robot(19.4, 12.0, 0, accent="#5ee6ff", antenna=True, pose="mug", mood="happy", hover=True)))
 items.append((16.0 + 20.6, plant(15.2, 17.4, 1.0, "#c9775a")))
 
 # --- partitions
@@ -490,6 +681,10 @@ defs = f"""
     <stop offset=".55" stop-color="#1a1428" stop-opacity="0"/>
     <stop offset="1" stop-color="#1a1428" stop-opacity=".55"/>
   </radialGradient>
+  <linearGradient id="rvisor" x1="0" y1="0" x2=".35" y2="1">
+    <stop offset="0" stop-color="#323b5e"/>
+    <stop offset="1" stop-color="#10142a"/>
+  </linearGradient>
   <radialGradient id="halo">
     <stop offset="0" stop-color="#fff2d8" stop-opacity=".6"/>
     <stop offset=".35" stop-color="#ffd9c0" stop-opacity=".18"/>
