@@ -83,7 +83,7 @@ body.o-theme::before {
 	position: fixed;
 	inset: 0;
 	z-index: -1;
-	background: #2a2140 url(bg.svg?v=1.8.1) center / cover no-repeat;
+	background: #2a2140 url(bg.svg?v=1.9.0) center / cover no-repeat;
 }
 
 body.o-theme ::selection { background: rgba(255, 201, 74, .35); }
@@ -716,7 +716,7 @@ div.cbi-value var[data-tooltip], .td.cbi-value-field var[data-tooltip] { border-
 .o-pre-foot { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--o-line); font-size: 11.5px; color: var(--o-faint); }
 .o-pre-foot .t { margin-left: auto; }
 
-/* login: speech bubbles over the chatting pair in bg.svg.
+/* login: speech bubbles over the chatting pairs in bg.svg.
    .o-scene is a box with the artwork's 16:9 ratio, sized and centred exactly
    like the `center / cover` background, so % positions track the drawing.
    The left/top values come from tools/gen_bg.py ("talk anchor" output). */
@@ -745,7 +745,7 @@ div.cbi-value var[data-tooltip], .td.cbi-value-field var[data-tooltip] { border-
 	box-shadow: 0 6px 18px rgba(30, 15, 45, .3);
 	opacity: 0;
 	animation: o-ask 24s infinite both;
-	animation-delay: calc(var(--i) * 6s);
+	animation-delay: var(--d);
 }
 .o-talk::after {
 	content: "";
@@ -758,11 +758,22 @@ div.cbi-value var[data-tooltip], .td.cbi-value-field var[data-tooltip] { border-
 	border-radius: 2px;
 	transform: rotate(45deg);
 }
-.o-talk.a { left: 40.98%; top: 57.96%; translate: -84% -100%; transform-origin: 84% 100%; }
+.o-talk.a { translate: -84% -100%; transform-origin: 84% 100%; }
 .o-talk.a::after { left: 84%; }
-.o-talk.b { left: 45.34%; top: 59.88%; translate: -16% -100%; transform-origin: 16% 100%; font-weight: 800; animation-name: o-ans; }
+.o-talk.b { translate: -16% -100%; transform-origin: 16% 100%; font-weight: 800; animation-name: o-ans; }
 .o-talk.b::after { left: 16%; }
-/* one 6 s slot per question: ask at 0 s (stays 4 s), answer from 1.3 s, both gone by 5.6 s */
+/* anchors: output of tools/gen_bg.py (TALK_PAIRS). t0 floor, t1/t2 desks, t3 ops */
+.o-talk.t0.a { left: 40.98%; top: 57.94%; }
+.o-talk.t0.b { left: 45.34%; top: 59.86%; }
+.o-talk.t1.a { left: 56.55%; top: 30.89%; }
+.o-talk.t1.b { left: 60.28%; top: 34.72%; }
+.o-talk.t2.a { left: 54.06%; top: 12.15%; }
+.o-talk.t2.b { left: 57.79%; top: 15.98%; }
+.o-talk.t3.a { left: 61.11%; top: 75.61%; }
+.o-talk.t3.b { left: 64.85%; top: 79.44%; }
+/* 24 s cycle. Pair p speaks at p*3 s and again 12 s later (its second topic),
+   so about two pairs talk at any moment. Ask at 0 s (stays 4 s), answer from
+   1.3 s, both gone by 5.6 s. */
 @keyframes o-ask {
 	0% { opacity: 0; scale: .6; }
 	1.5%, 16% { opacity: 1; scale: 1; }
@@ -775,7 +786,7 @@ div.cbi-value var[data-tooltip], .td.cbi-value-field var[data-tooltip] { border-
 }
 @media (prefers-reduced-motion: reduce) {
 	.o-talk { animation: none; }
-	.o-talk:nth-child(2) { opacity: 1; }
+	.o-talk.r0 { opacity: 1; }
 }
 
 @media (max-width: 760px) {

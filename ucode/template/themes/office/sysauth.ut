@@ -79,39 +79,41 @@
 			at: sprintf('%02d:%02d', localtime().hour, localtime().min)
 		};
 
-		/* The two balls chatting on the office floor (see TALK in
-		 * tools/gen_bg.py) ask each other about the same aggregates. The
-		 * CSS cycle has exactly 4 question/answer slots. */
-		const all = [];
+		/* Pairs of balls in the scene chat, one topic per pair (positions:
+		 * TALK_PAIRS in tools/gen_bg.py). Each pair alternates between two
+		 * question/answer rounds; a pair with no data stays silent. */
+		const flow = [], line = [], dev = [], box = [];
 		if (hd.wan_up)
-			push(all, [ '现在网速多少？', `↓ ${hd.rx[0]} ${hd.rx[1]}　↑ ${hd.tx[0]} ${hd.tx[1]}` ]);
+			push(flow, [ '现在网速多少？', `↓ ${hd.rx[0]} ${hd.rx[1]}　↑ ${hd.tx[0]} ${hd.tx[1]}` ]);
 		else
-			push(all, [ '外网通吗？', 'WAN 断开了！' ]);
-		if (hd.lat != null)
-			push(all, [ '延迟呢？', `${hd.lat} ms` + (lat < 20 ? '，很稳' : '') ]);
-		else if (hd.wan_up)
-			push(all, [ '延迟呢？', 'ping 不通…' ]);
-		if (hd.online != null)
-			push(all, [ '几台设备在线？', `${hd.online} 台` ]);
+			push(flow, [ '外网通吗？', 'WAN 断开了！' ]);
 		if (hd.month)
-			push(all, [ '这个月用了多少流量？', `${hd.month[0]} ${hd.month[1]}` ]);
-		if (hd.uptime)
-			push(all, [ '开机多久了？', hd.uptime ]);
+			push(flow, [ '这个月用了多少流量？', `${hd.month[0]} ${hd.month[1]}` ]);
+		if (hd.lat != null)
+			push(line, [ '延迟多少？', `${hd.lat} ms` + (lat < 20 ? '，很稳' : '') ]);
+		else if (hd.wan_up)
+			push(line, [ '延迟多少？', 'ping 不通…' ]);
+		if (hd.upt != null)
+			push(line, [ '今天掉过线吗？', hd.upt == 1000 ? '100% 在线' : sprintf('在线率 %.1f%%', hd.upt / 10.0) ]);
+		if (hd.online != null)
+			push(dev, [ '几台设备在线？', `${hd.online} 台` ]);
+		if (hd.conns != null)
+			push(dev, [ '连接数呢？', `${hd.conns} 条` ]);
 		if (hd.temp != null)
-			push(all, [ 'CPU 热不热？', sprintf('%.0f°C', hd.temp) + (hd.temp < 60 ? '，凉快' : '，有点热') ]);
-		talk = [];
-		for (let i = 0; i < 4; i++)
-			push(talk, all[i % length(all)]);
+			push(box, [ 'CPU 热不热？', sprintf('%.0f°C', hd.temp) + (hd.temp < 60 ? '，凉快' : '，有点热') ]);
+		if (hd.uptime)
+			push(box, [ '开机多久了？', hd.uptime ]);
+		talk = [ flow, line, dev, box ];
 	}
 -%}
 
 {% if (talk): %}
-{# speech bubbles pinned to the chatting pair in bg.svg; decorative, the card below carries the same numbers #}
+{# speech bubbles pinned to the chatting pairs in bg.svg; decorative, the card below carries the same numbers #}
 <div class="o-scene" aria-hidden="true">
-	{% for (let i, t in talk): %}
-	<p class="o-talk a" style="--i:{{ i }}">{{ t[0] }}</p>
-	<p class="o-talk b" style="--i:{{ i }}">{{ t[1] }}</p>
-	{% endfor %}
+	{% for (let p, rounds in talk): if (length(rounds)): for (let r = 0; r < 2; r++): let t = rounds[r % length(rounds)]; %}
+	<p class="o-talk a t{{ p }} r{{ r }}" style="--d:{{ p * 3 + r * 12 }}s">{{ t[0] }}</p>
+	<p class="o-talk b t{{ p }} r{{ r }}" style="--d:{{ p * 3 + r * 12 }}s">{{ t[1] }}</p>
+	{% endfor; endif; endfor %}
 </div>
 {% endif %}
 

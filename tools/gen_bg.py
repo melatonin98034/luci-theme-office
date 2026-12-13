@@ -536,7 +536,7 @@ for row_y in (15.4,):
             items.append((rx_ + row_y - 0.05, chair(rx_, row_y)))
             q = int(col_x + k) % 4
             items.append((rx_ + row_y, robot(rx_, row_y, 0.46, accent=["#ff9f5a", "#a78bfa", "#5df2a0", "#5ee6ff"][q],
-                                             body="black" if q == 1 else None, mood=["focus", "calm", "happy", "blink"][q])))
+                                             body="black" if q == 1 else None, mood=["focus", "blink", "happy", "calm"][q])))
         items.append((col_x + 1.8 + row_y + 1.0, desk(col_x, row_y + 0.45, 3.6, 0.9, 2, screen_glow="#ffc94a")))
 items.append((16.4 + 19.4 + 1, iso_sign(16.4, 19.4, 0.0, "4", "Operations", "Route the packets. Guard the edge.")))
 items.append((70, pill(23.4, 17.6, 1.6, "F", "Firewall", "0 drops", "#5df2a0")))
@@ -640,6 +640,14 @@ out_path = os.path.join(os.path.dirname(__file__), "..", "htdocs", "luci-static"
 with open(out_path, "w") as fh:
     fh.write("".join(svg))
 print("wrote", os.path.abspath(out_path), os.path.getsize(out_path), "bytes")
-for (tx, ty, tc, tl) in TALK:
-    X, Y = P(tx, ty)
-    print(f"talk anchor {tc}: left {X / W_VIEW * 100:.2f}%  top {(Y - 42) / H_VIEW * 100:.2f}%")
+
+# Chatting pairs for the login page: (css class, asker, answerer), each ball as
+# (x, y, z, scale). Paste the printed rules into office.css (.o-talk anchors).
+TALK_PAIRS = [("t0", (10.2, 15.8, 0, 1.0), (11.7, 15.2, 0, 1.0)),      # open floor: traffic
+              ("t1", (7.9, 6.0, 0.46, 0.9), (9.7, 6.0, 0.46, 0.9)),    # room 1 front desk: link quality
+              ("t2", (2.9, 2.2, 0.46, 0.9), (4.7, 2.2, 0.46, 0.9)),    # room 1 back desk: devices
+              ("t3", (19.5, 15.4, 0.46, 0.9), (21.3, 15.4, 0.46, 0.9))]  # ops desk: router health
+for cls, *balls in TALK_PAIRS:
+    for who, (bx, by, bz, bk) in zip("ab", balls):
+        X, Y = P(bx, by, bz)
+        print(f".o-talk.{cls}.{who} {{ left: {X / W_VIEW * 100:.2f}%; top: {(Y - 34.2 * bk - 8) / H_VIEW * 100:.2f}%; }}")
