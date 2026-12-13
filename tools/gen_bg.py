@@ -193,6 +193,14 @@ def lamp(x, y, hgt=1.9):
 
 # ---------------------------------------------------------------- robots
 RIMS = {}
+BODIES = {}
+INK = "#221f2e"
+
+
+def mix(c1, c2, t):
+    a = [int(c1[i:i + 2], 16) for i in (1, 3, 5)]
+    b = [int(c2[i:i + 2], 16) for i in (1, 3, 5)]
+    return "#" + "".join(f"{round(a[i] + (b[i] - a[i]) * t):02x}" for i in range(3))
 
 
 def rim_id(accent):
@@ -200,12 +208,25 @@ def rim_id(accent):
     return RIMS.setdefault(accent, "rim" + accent.lstrip("#"))
 
 
-def robot(x, y, z=0.0, mood="calm", pose="sit", hover=False, back=False, size=1.0, look=0, accent="#b9a0c8", **_):
-    """Glossy black ball, white slanted pill eyes, rim light and floor glow in the team colour."""
+def body_id(colour):
+    """Per-colour glossy body gradient, emitted into <defs> later."""
+    return BODIES.setdefault(colour, "body" + colour.lstrip("#"))
+
+
+def robot(x, y, z=0.0, mood="calm", pose="sit", hover=False, back=False, size=1.0, look=0, accent="#b9a0c8", body=None, **_):
+    """Glossy chubby ball with slanted pill eyes and blush.
+
+    body=None paints it in its team colour with dark eyes; body="black" keeps
+    the black ball with white eyes and a team-colour rim light.
+    """
     X, Y = P(x, y, z)
     k = size * (0.9 if pose in ("sit", "relax") or z > 0 else 1.0)
     lift = 12 if hover else 0
     R = 18.0
+    black = body == "black"
+    fill = "ball" if black else body_id(accent)
+    rim = rim_id(accent if black else mix(accent, "#ffffff", .7))
+    eye = "#ffffff" if black else INK
     o = []
     # coloured light pooling on the floor, then the contact shadow
     o.append(f'<ellipse cx="{fmt(X + 3 * k)}" cy="{fmt(Y + 1)}" rx="{fmt(22 * k)}" ry="{fmt(8 * k)}" fill="{accent}" opacity=".3" filter="url(#soft)"/>')
@@ -216,28 +237,32 @@ def robot(x, y, z=0.0, mood="calm", pose="sit", hover=False, back=False, size=1.
     o.append(f'<g transform="translate({fmt(X)} {fmt(Y - lift)}) scale({k:.3f})">')
     RX, RY = R * 1.05, R * .95  # a touch chubby: wider than tall, sits lower
     o.append(f'<g transform="translate(0 {R - RY:.2f})">')
-    o.append(f'<ellipse cx="0" cy="{-R}" rx="{RX:.1f}" ry="{RY:.1f}" fill="url(#ball)"/>')
-    # team-colour rim light wrapping the lower right edge
-    o.append(f'<ellipse cx="0" cy="{-R}" rx="{RX:.1f}" ry="{RY:.1f}" fill="url(#{rim_id(accent)})"/>')
+    o.append(f'<ellipse cx="0" cy="{-R}" rx="{RX:.1f}" ry="{RY:.1f}" fill="url(#{fill})"/>')
+    # rim light wrapping the lower right edge
+    o.append(f'<ellipse cx="0" cy="{-R}" rx="{RX:.1f}" ry="{RY:.1f}" fill="url(#{rim})"/>')
     # glossy highlight: soft bloom, a crisp streak and a dot
     hx, hy = -R * .40, -R * 1.50
-    o.append(f'<ellipse cx="{hx:.1f}" cy="{hy:.1f}" rx="{R * .42:.1f}" ry="{R * .24:.1f}" transform="rotate(-35 {hx:.1f} {hy:.1f})" fill="#ffffff" opacity=".3" filter="url(#bsoft)"/>')
-    o.append(f'<path d="M{-R * .70:.1f} {-R * 1.36:.1f} A{R * .78:.1f} {R * .78:.1f} 0 0 1 {-R * .26:.1f} {-R * 1.74:.1f}" fill="none" stroke="#ffffff" stroke-opacity=".6" stroke-width="2" stroke-linecap="round"/>')
-    o.append(f'<circle cx="{-R * .05:.1f}" cy="{-R * 1.80:.1f}" r="1.1" fill="#ffffff" opacity=".6"/>')
+    o.append(f'<ellipse cx="{hx:.1f}" cy="{hy:.1f}" rx="{R * .42:.1f}" ry="{R * .24:.1f}" transform="rotate(-35 {hx:.1f} {hy:.1f})" fill="#ffffff" opacity="{".3" if black else ".45"}" filter="url(#bsoft)"/>')
+    o.append(f'<path d="M{-R * .70:.1f} {-R * 1.36:.1f} A{R * .78:.1f} {R * .78:.1f} 0 0 1 {-R * .26:.1f} {-R * 1.74:.1f}" fill="none" stroke="#ffffff" stroke-opacity="{".6" if black else ".85"}" stroke-width="2" stroke-linecap="round"/>')
+    o.append(f'<circle cx="{-R * .05:.1f}" cy="{-R * 1.80:.1f}" r="1.1" fill="#ffffff" opacity="{".6" if black else ".85"}"/>')
     if not back:
         # big, low, wide-set eyes plus blush = baby-face proportions
         ex = 2.5 + look * 2.2
         ey = -R + 2.2
+        blush = "#ff8fb0" if black else mix(accent, "#ff4f7a", .6)
         for cx, cy in ((ex - 9.6, ey + 6.6), (ex + 9.8, ey + 2.6)):
-            o.append(f'<ellipse cx="{cx:.1f}" cy="{cy:.1f}" rx="3.4" ry="2" fill="#ff8fb0" opacity=".55" filter="url(#bsoft)"/>')
+            o.append(f'<ellipse cx="{cx:.1f}" cy="{cy:.1f}" rx="3.4" ry="2" fill="{blush}" opacity=".55" filter="url(#bsoft)"/>')
         for cx, cy in ((ex - 5.2, ey + 1.1), (ex + 5.2, ey - 1.1)):
             if mood == "blink":
                 shape = f'x="{cx - 3.2:.1f}" y="{cy - 1.1:.1f}" width="6.4" height="2.2" rx="1.1" transform="rotate(-14 {cx:.1f} {cy:.1f})"'
             else:
                 h = 8.4 if mood == "focus" else 9.6
                 shape = f'x="{cx - 2.4:.1f}" y="{cy - h / 2:.1f}" width="4.8" height="{h}" rx="2.4" transform="rotate(12 {cx:.1f} {cy:.1f})"'
-            o.append(f'<rect {shape} fill="{accent}" opacity=".7" filter="url(#bsoft)"/>')
-            o.append(f'<rect {shape} fill="#ffffff"/>')
+            if black:
+                o.append(f'<rect {shape} fill="{accent}" opacity=".7" filter="url(#bsoft)"/>')
+            o.append(f'<rect {shape} fill="{eye}"/>')
+            if not black and mood != "blink":
+                o.append(f'<circle cx="{cx - .2:.1f}" cy="{cy - 2.4:.1f}" r="1.05" fill="#ffffff" opacity=".9"/>')
     o.append('</g></g>')
     return "".join(o)
 
@@ -467,7 +492,7 @@ for row_y in (2.2, 6.0):
             rx_ = col_x + 0.9 + k * 1.8
             items.append((rx_ + row_y - 0.4, chair_back(rx_, row_y)))
             items.append((rx_ + row_y - 0.05, chair(rx_, row_y)))
-            items.append((rx_ + row_y, robot(rx_, row_y, 0.46, accent=BOT_ACC[pi % 6], phones=pi % 3 != 1,
+            items.append((rx_ + row_y, robot(rx_, row_y, 0.46, accent=BOT_ACC[pi % 6], body="black" if pi % 4 == 3 else None,
                                              mood=["focus", "calm", "happy", "focus", "blink", "calm", "focus", "happy"][pi % 8])))
             pi += 1
         items.append((col_x + 1.8 + row_y + 1.0, desk(col_x, row_y + 0.45, 3.6, 0.9, 2,
@@ -511,13 +536,19 @@ for row_y in (15.4,):
             items.append((rx_ + row_y - 0.05, chair(rx_, row_y)))
             q = int(col_x + k) % 4
             items.append((rx_ + row_y, robot(rx_, row_y, 0.46, accent=["#ff9f5a", "#a78bfa", "#5df2a0", "#5ee6ff"][q],
-                                             phones=q != 2, mood=["focus", "calm", "happy", "blink"][q], eyes="#ffd36a" if q == 1 else "#5ee6ff")))
+                                             body="black" if q == 1 else None, mood=["focus", "calm", "happy", "blink"][q])))
         items.append((col_x + 1.8 + row_y + 1.0, desk(col_x, row_y + 0.45, 3.6, 0.9, 2, screen_glow="#ffc94a")))
 items.append((16.4 + 19.4 + 1, iso_sign(16.4, 19.4, 0.0, "4", "Operations", "Route the packets. Guard the edge.")))
 items.append((70, pill(23.4, 17.6, 1.6, "F", "Firewall", "0 drops", "#5df2a0")))
 items.append((27.6 + 18.8, lamp(27.6, 18.8, 1.9)))
 items.append((19.4 + 12.0, robot(19.4, 12.0, 0, accent="#5ee6ff", antenna=True, pose="stand", mood="calm", hover=True, look=1)))
 items.append((16.0 + 20.6, plant(15.2, 17.4, 1.0, "#c9775a")))
+
+# --- the chatting pair (open floor, front-left room). The login page hangs
+# live speech bubbles above them: keep .o-talk positions in office.css in sync.
+TALK = [(10.2, 15.8, "#ff7eb6", 1), (11.7, 15.2, "#5ee6ff", -1)]
+for (tx, ty, tc, tl) in TALK:
+    items.append((tx + ty, robot(tx, ty, 0, accent=tc, pose="stand", mood="calm", look=tl)))
 
 # --- partitions
 items += low_wall_x(0.2, 13.0, 10.4)
@@ -539,7 +570,10 @@ items.sort(key=lambda t: t[0])
 RIM_DEFS = "".join(
     f'<radialGradient id="{i}" cx=".4" cy=".38" r=".64"><stop offset=".74" stop-color="{c}" stop-opacity="0"/>'
     f'<stop offset=".93" stop-color="{c}" stop-opacity=".55"/><stop offset="1" stop-color="{c}" stop-opacity=".95"/></radialGradient>'
-    for c, i in RIMS.items())
+    for c, i in RIMS.items()) + "".join(
+    f'<radialGradient id="{i}" cx=".36" cy=".3" r=".8"><stop offset="0" stop-color="{mix(c, "#ffffff", .62)}"/>'
+    f'<stop offset=".5" stop-color="{mix(c, "#ffffff", .1)}"/><stop offset="1" stop-color="{mix(c, "#2a1840", .42)}"/></radialGradient>'
+    for c, i in BODIES.items())
 defs = f"""
 <defs>
   <linearGradient id="sky" x1="0" y1="0" x2="1" y2="1">
@@ -606,3 +640,6 @@ out_path = os.path.join(os.path.dirname(__file__), "..", "htdocs", "luci-static"
 with open(out_path, "w") as fh:
     fh.write("".join(svg))
 print("wrote", os.path.abspath(out_path), os.path.getsize(out_path), "bytes")
+for (tx, ty, tc, tl) in TALK:
+    X, Y = P(tx, ty)
+    print(f"talk anchor {tc}: left {X / W_VIEW * 100:.2f}%  top {(Y - 42) / H_VIEW * 100:.2f}%")

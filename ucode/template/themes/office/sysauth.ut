@@ -12,6 +12,7 @@
 	 * Aggregates only: no IPs, device names or per-device data. Hidden when
 	 * homedash is not installed. */
 	let hd = null;
+	let talk = null;
 	const live = ubus.call('luci.homedash', 'live', { since: 0 });
 	if (live) {
 		const nv = (v) => (type(v) in [ 'int', 'double' ]) ? v : null;
@@ -77,8 +78,42 @@
 			rx_line: n > 1 ? pts(1) : null, tx_line: n > 1 ? pts(2) : null, W, Hh,
 			at: sprintf('%02d:%02d', localtime().hour, localtime().min)
 		};
+
+		/* The two balls chatting on the office floor (see TALK in
+		 * tools/gen_bg.py) ask each other about the same aggregates. The
+		 * CSS cycle has exactly 4 question/answer slots. */
+		const all = [];
+		if (hd.wan_up)
+			push(all, [ '现在网速多少？', `↓ ${hd.rx[0]} ${hd.rx[1]}　↑ ${hd.tx[0]} ${hd.tx[1]}` ]);
+		else
+			push(all, [ '外网通吗？', 'WAN 断开了！' ]);
+		if (hd.lat != null)
+			push(all, [ '延迟呢？', `${hd.lat} ms` + (lat < 20 ? '，很稳' : '') ]);
+		else if (hd.wan_up)
+			push(all, [ '延迟呢？', 'ping 不通…' ]);
+		if (hd.online != null)
+			push(all, [ '几台设备在线？', `${hd.online} 台` ]);
+		if (hd.month)
+			push(all, [ '这个月用了多少流量？', `${hd.month[0]} ${hd.month[1]}` ]);
+		if (hd.uptime)
+			push(all, [ '开机多久了？', hd.uptime ]);
+		if (hd.temp != null)
+			push(all, [ 'CPU 热不热？', sprintf('%.0f°C', hd.temp) + (hd.temp < 60 ? '，凉快' : '，有点热') ]);
+		talk = [];
+		for (let i = 0; i < 4; i++)
+			push(talk, all[i % length(all)]);
 	}
 -%}
+
+{% if (talk): %}
+{# speech bubbles pinned to the chatting pair in bg.svg; decorative, the card below carries the same numbers #}
+<div class="o-scene" aria-hidden="true">
+	{% for (let i, t in talk): %}
+	<p class="o-talk a" style="--i:{{ i }}">{{ t[0] }}</p>
+	<p class="o-talk b" style="--i:{{ i }}">{{ t[1] }}</p>
+	{% endfor %}
+</div>
+{% endif %}
 
 <main class="o-login">
 	<div class="o-login-brand">
