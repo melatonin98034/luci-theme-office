@@ -214,26 +214,31 @@ def robot(x, y, z=0.0, mood="calm", pose="sit", hover=False, back=False, size=1.
     else:
         o.append(f'<ellipse cx="{fmt(X)}" cy="{fmt(Y)}" rx="{fmt(15 * k)}" ry="{fmt(5 * k)}" fill="rgba(30,15,45,.4)"/>')
     o.append(f'<g transform="translate({fmt(X)} {fmt(Y - lift)}) scale({k:.3f})">')
-    o.append(f'<circle cx="0" cy="{-R}" r="{R}" fill="url(#ball)"/>')
+    RX, RY = R * 1.05, R * .95  # a touch chubby: wider than tall, sits lower
+    o.append(f'<g transform="translate(0 {R - RY:.2f})">')
+    o.append(f'<ellipse cx="0" cy="{-R}" rx="{RX:.1f}" ry="{RY:.1f}" fill="url(#ball)"/>')
     # team-colour rim light wrapping the lower right edge
-    o.append(f'<circle cx="0" cy="{-R}" r="{R}" fill="url(#{rim_id(accent)})"/>')
+    o.append(f'<ellipse cx="0" cy="{-R}" rx="{RX:.1f}" ry="{RY:.1f}" fill="url(#{rim_id(accent)})"/>')
     # glossy highlight: soft bloom, a crisp streak and a dot
     hx, hy = -R * .40, -R * 1.50
     o.append(f'<ellipse cx="{hx:.1f}" cy="{hy:.1f}" rx="{R * .42:.1f}" ry="{R * .24:.1f}" transform="rotate(-35 {hx:.1f} {hy:.1f})" fill="#ffffff" opacity=".3" filter="url(#bsoft)"/>')
     o.append(f'<path d="M{-R * .70:.1f} {-R * 1.36:.1f} A{R * .78:.1f} {R * .78:.1f} 0 0 1 {-R * .26:.1f} {-R * 1.74:.1f}" fill="none" stroke="#ffffff" stroke-opacity=".6" stroke-width="2" stroke-linecap="round"/>')
     o.append(f'<circle cx="{-R * .05:.1f}" cy="{-R * 1.80:.1f}" r="1.1" fill="#ffffff" opacity=".6"/>')
     if not back:
-        ex = 2.5 + look * 2.4
-        ey = -R - 1.5 + (2.0 if pose == "sit" else 0)
-        for cx, cy in ((ex - 4.6, ey + 1.0), (ex + 4.6, ey - 1.0)):
+        # big, low, wide-set eyes plus blush = baby-face proportions
+        ex = 2.5 + look * 2.2
+        ey = -R + 2.2
+        for cx, cy in ((ex - 9.6, ey + 6.6), (ex + 9.8, ey + 2.6)):
+            o.append(f'<ellipse cx="{cx:.1f}" cy="{cy:.1f}" rx="3.4" ry="2" fill="#ff8fb0" opacity=".55" filter="url(#bsoft)"/>')
+        for cx, cy in ((ex - 5.2, ey + 1.1), (ex + 5.2, ey - 1.1)):
             if mood == "blink":
-                shape = f'x="{cx - 2.8:.1f}" y="{cy - 1:.1f}" width="5.6" height="2" rx="1" transform="rotate(-18 {cx:.1f} {cy:.1f})"'
+                shape = f'x="{cx - 3.2:.1f}" y="{cy - 1.1:.1f}" width="6.4" height="2.2" rx="1.1" transform="rotate(-14 {cx:.1f} {cy:.1f})"'
             else:
-                h = 7.4 if mood == "focus" else 8.8
-                shape = f'x="{cx - 1.8:.1f}" y="{cy - h / 2:.1f}" width="3.6" height="{h}" rx="1.8" transform="rotate(20 {cx:.1f} {cy:.1f})"'
+                h = 8.4 if mood == "focus" else 9.6
+                shape = f'x="{cx - 2.4:.1f}" y="{cy - h / 2:.1f}" width="4.8" height="{h}" rx="2.4" transform="rotate(12 {cx:.1f} {cy:.1f})"'
             o.append(f'<rect {shape} fill="{accent}" opacity=".7" filter="url(#bsoft)"/>')
             o.append(f'<rect {shape} fill="#ffffff"/>')
-    o.append('</g>')
+    o.append('</g></g>')
     return "".join(o)
 
 
