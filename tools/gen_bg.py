@@ -192,33 +192,47 @@ def lamp(x, y, hgt=1.9):
 
 
 # ---------------------------------------------------------------- robots
-def robot(x, y, z=0.0, mood="calm", pose="sit", hover=False, back=False, size=1.0, look=0, **_):
-    """Glossy black ball with two small white slanted pill eyes."""
+RIMS = {}
+
+
+def rim_id(accent):
+    """Per-colour rim-light gradient, emitted into <defs> later."""
+    return RIMS.setdefault(accent, "rim" + accent.lstrip("#"))
+
+
+def robot(x, y, z=0.0, mood="calm", pose="sit", hover=False, back=False, size=1.0, look=0, accent="#b9a0c8", **_):
+    """Glossy black ball, white slanted pill eyes, rim light and floor glow in the team colour."""
     X, Y = P(x, y, z)
     k = size * (0.9 if pose in ("sit", "relax") or z > 0 else 1.0)
-    lift = 10 if hover else 0
-    R = 16.0
+    lift = 12 if hover else 0
+    R = 18.0
     o = []
+    # coloured light pooling on the floor, then the contact shadow
+    o.append(f'<ellipse cx="{fmt(X + 3 * k)}" cy="{fmt(Y + 1)}" rx="{fmt(22 * k)}" ry="{fmt(8 * k)}" fill="{accent}" opacity=".3" filter="url(#soft)"/>')
     if hover:
-        o.append(f'<ellipse cx="{fmt(X)}" cy="{fmt(Y)}" rx="{fmt(11 * k)}" ry="{fmt(3.8 * k)}" fill="rgba(30,15,45,.25)" filter="url(#soft)"/>')
-        o.append(f'<ellipse cx="{fmt(X)}" cy="{fmt(Y)}" rx="{fmt(7.5 * k)}" ry="{fmt(2.6 * k)}" fill="rgba(30,15,45,.3)"/>')
+        o.append(f'<ellipse cx="{fmt(X)}" cy="{fmt(Y)}" rx="{fmt(9 * k)}" ry="{fmt(3 * k)}" fill="rgba(30,15,45,.32)"/>')
     else:
-        o.append(f'<ellipse cx="{fmt(X)}" cy="{fmt(Y)}" rx="{fmt(15 * k)}" ry="{fmt(5 * k)}" fill="rgba(30,15,45,.35)"/>')
+        o.append(f'<ellipse cx="{fmt(X)}" cy="{fmt(Y)}" rx="{fmt(15 * k)}" ry="{fmt(5 * k)}" fill="rgba(30,15,45,.4)"/>')
     o.append(f'<g transform="translate({fmt(X)} {fmt(Y - lift)}) scale({k:.3f})">')
     o.append(f'<circle cx="0" cy="{-R}" r="{R}" fill="url(#ball)"/>')
-    # rim light (bounce from the pink floor) and a soft specular
-    o.append(f'<path d="M{R * .96:.1f} {-R * 1.3:.1f} A{R} {R} 0 0 1 {R * .55:.1f} {-R * .18:.1f}" fill="none" stroke="#b9a0c8" stroke-opacity=".35" stroke-width="1.3" stroke-linecap="round" transform="translate(-.9 0)"/>')
-    o.append(f'<ellipse cx="{-R * .38:.1f}" cy="{-R * 1.48:.1f}" rx="{R * .32:.1f}" ry="{R * .18:.1f}" transform="rotate(-35 {-R * .38:.1f} {-R * 1.48:.1f})" fill="#ffffff" opacity=".28" filter="url(#bsoft)"/>')
-    o.append(f'<circle cx="{-R * .45:.1f}" cy="{-R * 1.5:.1f}" r="1.3" fill="#ffffff" opacity=".7"/>')
+    # team-colour rim light wrapping the lower right edge
+    o.append(f'<circle cx="0" cy="{-R}" r="{R}" fill="url(#{rim_id(accent)})"/>')
+    # glossy highlight: soft bloom, a crisp streak and a dot
+    hx, hy = -R * .40, -R * 1.50
+    o.append(f'<ellipse cx="{hx:.1f}" cy="{hy:.1f}" rx="{R * .42:.1f}" ry="{R * .24:.1f}" transform="rotate(-35 {hx:.1f} {hy:.1f})" fill="#ffffff" opacity=".3" filter="url(#bsoft)"/>')
+    o.append(f'<path d="M{-R * .70:.1f} {-R * 1.36:.1f} A{R * .78:.1f} {R * .78:.1f} 0 0 1 {-R * .26:.1f} {-R * 1.74:.1f}" fill="none" stroke="#ffffff" stroke-opacity=".6" stroke-width="2" stroke-linecap="round"/>')
+    o.append(f'<circle cx="{-R * .05:.1f}" cy="{-R * 1.80:.1f}" r="1.1" fill="#ffffff" opacity=".6"/>')
     if not back:
-        ex = 2.5 + look * 2.0
-        ey = -R - 3.5 + (3.0 if pose == "sit" else 0)
-        for cx, cy in ((ex - 3.6, ey + 0.9), (ex + 3.6, ey - 0.9)):
+        ex = 2.5 + look * 2.4
+        ey = -R - 1.5 + (2.0 if pose == "sit" else 0)
+        for cx, cy in ((ex - 4.6, ey + 1.0), (ex + 4.6, ey - 1.0)):
             if mood == "blink":
-                o.append(f'<rect x="{cx - 2:.1f}" y="{cy - .7:.1f}" width="4" height="1.5" rx=".75" transform="rotate(-20 {cx:.1f} {cy:.1f})" fill="#ffffff"/>')
+                shape = f'x="{cx - 2.8:.1f}" y="{cy - 1:.1f}" width="5.6" height="2" rx="1" transform="rotate(-18 {cx:.1f} {cy:.1f})"'
             else:
-                h = 5.4 if mood == "focus" else 6.4
-                o.append(f'<rect x="{cx - 1.4:.1f}" y="{cy - h / 2:.1f}" width="2.8" height="{h}" rx="1.4" transform="rotate(22 {cx:.1f} {cy:.1f})" fill="#ffffff"/>')
+                h = 7.4 if mood == "focus" else 8.8
+                shape = f'x="{cx - 1.8:.1f}" y="{cy - h / 2:.1f}" width="3.6" height="{h}" rx="1.8" transform="rotate(20 {cx:.1f} {cy:.1f})"'
+            o.append(f'<rect {shape} fill="{accent}" opacity=".7" filter="url(#bsoft)"/>')
+            o.append(f'<rect {shape} fill="#ffffff"/>')
     o.append('</g>')
     return "".join(o)
 
@@ -517,6 +531,10 @@ for i in range(1, 12, 2):
 items.sort(key=lambda t: t[0])
 
 # ---------------------------------------------------------------- output
+RIM_DEFS = "".join(
+    f'<radialGradient id="{i}" cx=".4" cy=".38" r=".64"><stop offset=".74" stop-color="{c}" stop-opacity="0"/>'
+    f'<stop offset=".93" stop-color="{c}" stop-opacity=".55"/><stop offset="1" stop-color="{c}" stop-opacity=".95"/></radialGradient>'
+    for c, i in RIMS.items())
 defs = f"""
 <defs>
   <linearGradient id="sky" x1="0" y1="0" x2="1" y2="1">
@@ -533,10 +551,11 @@ defs = f"""
     <stop offset="1" stop-color="#1a1428" stop-opacity=".55"/>
   </radialGradient>
   <radialGradient id="ball" cx=".36" cy=".3" r=".78">
-    <stop offset="0" stop-color="#4b4a5a"/>
-    <stop offset=".45" stop-color="#1c1b25"/>
-    <stop offset="1" stop-color="#07070b"/>
+    <stop offset="0" stop-color="#565470"/>
+    <stop offset=".4" stop-color="#211f2d"/>
+    <stop offset="1" stop-color="#08080d"/>
   </radialGradient>
+  {RIM_DEFS}
   <filter id="bsoft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="1.6"/></filter>
   <radialGradient id="halo">
     <stop offset="0" stop-color="#fff2d8" stop-opacity=".6"/>

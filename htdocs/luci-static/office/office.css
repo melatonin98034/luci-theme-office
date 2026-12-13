@@ -83,7 +83,7 @@ body.o-theme::before {
 	position: fixed;
 	inset: 0;
 	z-index: -1;
-	background: #2a2140 url(bg.svg?v=1.5.0) center / cover no-repeat;
+	background: #2a2140 url(bg.svg?v=1.6.0) center / cover no-repeat;
 }
 
 body.o-theme ::selection { background: rgba(255, 201, 74, .35); }
